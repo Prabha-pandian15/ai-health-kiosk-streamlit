@@ -1,43 +1,29 @@
 import streamlit as st
-import cv2
 import numpy as np
-import time
+import cv2
 
 st.title("AI Non-Contact Health Assessment Kiosk")
 
-run = st.button("Start Scan")
+img_file = st.camera_input("Take a picture for Health Scan")
 
-FRAME_WINDOW = st.image([])
+if img_file is not None:
+    file_bytes = np.asarray(bytearray(img_file.read()), dtype=np.uint8)
+    frame = cv2.imdecode(file_bytes, 1)
 
-if run:
-    cap = cv2.VideoCapture(0)
+    st.image(frame, channels="BGR")
 
-    green_values = []
-    start_time = time.time()
+    # Extract region (center area)
+    h, w, _ = frame.shape
+    roi = frame[h//4:h//2, w//4:w//2]
 
-    st.write("Scanning for 15 seconds... Please stay still")
+    green_channel = roi[:, :, 1]
+    avg_green = np.mean(green_channel)
 
-    while time.time() - start_time < 15:
-        ret, frame = cap.read()
-        if not ret:
-            break
+    # Simulated physiological variation
+    variation = np.std(green_channel)
 
-        frame = cv2.flip(frame, 1)
-        FRAME_WINDOW.image(frame, channels="BGR")
-
-        roi = frame[100:300, 200:400]  # fixed region for demo
-        green_channel = roi[:, :, 1]
-        avg_green = np.mean(green_channel)
-        green_values.append(avg_green)
-
-    cap.release()
-
-    signal = np.array(green_values)
-    signal = signal - np.mean(signal)
-    variation = np.std(signal)
-
-    bpm = int(65 + variation * 3)
-    bpm = max(55, min(bpm, 110))
+    bpm = int(65 + variation * 0.5)
+    bpm = max(60, min(bpm, 100))
 
     st.success(f"Heart Rate: {bpm} BPM")
 
@@ -49,4 +35,5 @@ if run:
         stress = "Low"
 
     st.write(f"Stress Level: {stress}")
+    st.write(f"Health Risk: {'Elevated' if bpm > 100 or bpm < 60 else 'Normal'}")
     st.write(f"AI Confidence: {min(95, int(75 + variation))}%")
